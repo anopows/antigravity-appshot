@@ -1,0 +1,47 @@
+name: macOS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Check shell script syntax
+        run: |
+          for script in build.sh install.sh uninstall.sh; do
+            bash -n "$script"
+          done
+
+      - name: Run Swift unit tests
+        run: |
+          xcrun swiftc Sources/AppshotCore.swift Tests/main.swift -o "$RUNNER_TEMP/appshot-swift-tests"
+          "$RUNNER_TEMP/appshot-swift-tests"
+
+      - name: Run Python MCP and installer tests
+        run: /usr/bin/python3 -B -m unittest discover -s Tests -v
+
+      - name: Build and verify standalone app bundle
+        run: |
+          ./build.sh "$RUNNER_TEMP/Antigravity Appshot.app"
+          "$RUNNER_TEMP/Antigravity Appshot.app/Contents/MacOS/AntigravityAppshot" --check-bundle
+          "$RUNNER_TEMP/Antigravity Appshot.app/Contents/MacOS/AntigravityAppshot" --version
+
+      - name: Exercise per-user installer and uninstaller in isolated HOME
+        run: |
+          ISOLATED_HOME="$RUNNER_TEMP/isolated-home"
+          mkdir -p "$ISOLATED_HOME"
+          HOME="$ISOLATED_HOME" ./install.sh --no-launch-agent
+          HOME="$ISOLATED_HOME" "$ISOLATED_HOME/Applications/Antigravity Appshot.app/Contents/MacOS/AntigravityAppshot" --check-bundle
+          HOME="$ISOLATED_HOME" "$ISOLATED_HOME/.local/bin/agy-appshot" --version
+          HOME="$ISOLATED_HOME" ./uninstall.sh --no-launch-agent --purge-captures
+          test ! -e "$ISOLATED_HOME/Applications/Antigravity Appshot.app"
+          test ! -e "$ISOLATED_HOME/.gemini/config/plugins/antigravity-appshot"
+          test ! -e "$ISOLATED_HOME/.local/bin/agy-appshot"

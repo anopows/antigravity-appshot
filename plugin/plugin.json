@@ -1,0 +1,21 @@
+{
+  "name": "antigravity-appshot",
+  "displayName": "Antigravity Appshot",
+  "description": "Inspect macOS window Appshots (frontmost window PNG screenshot, active browser URL, and Accessibility UI text) captured with the global hotkey or agy-appshot CLI.",
+  "version": "0.1.0",
+  "author": {
+    "name": "anopows",
+    "url": "https://github.com/anopows"
+  },
+  "homepage": "https://github.com/anopows/antigravity-appshot",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/anopows/antigravity-appshot"
+  },
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Look at my latest appshot and explain what is on screen",
+    "Compare my last two appshots and summarize what changed",
+    "Read the error or page in my latest appshot and help me fix it"
+  ]
+}

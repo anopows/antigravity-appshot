@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Antigravity Appshot</string>
+	<key>CFBundleExecutable</key>
+	<string>AntigravityAppshot</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.anopows.antigravity-appshot</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Antigravity Appshot</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSAccessibilityUsageDescription</key>
+	<string>Antigravity Appshot reads focused window Accessibility text and sends Cmd+L / Cmd+V to beam captures into Antigravity.</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Antigravity Appshot reads the active browser tab URL when capturing a browser window.</string>
+</dict>
+</plist>
