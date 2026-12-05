@@ -63,7 +63,7 @@ launchctl print "gui/$(id -u)/io.github.anopows.antigravity-appshot"
 
 ---
 
-## 4. Pressing `⌃⌥S` Does Nothing
+## 4. Pressing Double Shift (`⇧+⇧`) or Your Hotkey Does Nothing
 
 Check these three causes in order:
 
@@ -72,7 +72,7 @@ Check these three causes in order:
    launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/io.github.anopows.antigravity-appshot.plist"
    ```
    Or double-click `~/Applications/Antigravity Appshot.app` directly.
-2. **Hotkey conflict:** Another app (Raycast, Alfred, Rectangle, Karabiner, BetterTouchTool, or macOS Keyboard Shortcuts) may already claim `⌃⌥S`. Rebind Appshot to a different key:
+2. **Hotkey conflict or keyboard layout:** If using a key combo that another app (Raycast, Alfred, Rectangle, Karabiner, BetterTouchTool, or macOS Keyboard Shortcuts) already claims, switch live from the menu bar **Trigger Hotkey** submenu (e.g. to **Double Shift `Left⇧+Right⇧`**, **`⌃⌥A`**, or **Double Command `⌘+⌘`**), or set a custom shortcut:
    ```sh
    defaults write io.github.anopows.antigravity-appshot HotkeyKey "a"
    defaults write io.github.anopows.antigravity-appshot HotkeyModifiers "control+option"
@@ -115,7 +115,7 @@ Check these three causes in order:
    printf '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}\n{"jsonrpc":"2.0","id":2,"method":"tools/list"}\n' \
      | /usr/bin/python3 ~/.gemini/config/plugins/antigravity-appshot/scripts/appshot_mcp.py
    ```
-   You should see two JSON lines, with `appshot_latest`, `appshot_list`, and `appshot_get` listed.
+   You should see two JSON lines, with `appshot_latest`, `appshot_list`, `appshot_get`, and `appshot_diff` listed.
 3. Open Antigravity → **Customizations / Plugins** and make sure **Antigravity Appshot** is toggled **ON**.
 4. If MCP tools still don't appear, quit and reopen Antigravity once so the Language Server reloads `mcp_config.json`.
 
@@ -127,7 +127,7 @@ Check these three causes in order:
 
 **Fix:**
 - Check real helper permissions using the menu bar icon → **Run Self-Check…**.
-- If you also want `agy-appshot` run from Terminal to extract Accessibility text and capture windows directly, grant Accessibility & Screen Recording to your terminal app as well — or trigger captures via the global hotkey **`⌃⌥S`** (which runs inside `Antigravity Appshot.app`).
+- If you also want `agy-appshot` run from Terminal to extract Accessibility text and capture windows directly, grant Accessibility & Screen Recording to your terminal app as well — or trigger captures via the global hotkey **Double Shift (`⇧+⇧`)** / **`⌃⌥A`** (which runs inside `Antigravity Appshot.app`).
 
 ---
 

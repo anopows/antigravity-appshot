@@ -95,7 +95,29 @@ case .doctor(let json):
 
 case .capture(let options):
     let snapshot = WindowCapture.snapshotFrontmostApp()
-    guard let outcome = WindowCapture.performCapture(snapshot: snapshot, options: options) else {
+    let outcome: CaptureOutcome?
+    if options.showShutterFlash {
+        // Service the AppKit main run loop briefly so the borderless shutter overlay actually renders and fades out
+        MainActor.assumeIsolated {
+            let app = NSApplication.shared
+            app.setActivationPolicy(.accessory)
+        }
+        var captured: CaptureOutcome?
+        var finished = false
+        DispatchQueue.global(qos: .userInitiated).async {
+            captured = WindowCapture.performCapture(snapshot: snapshot, options: options)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
+                finished = true
+            }
+        }
+        while !finished {
+            RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.02))
+        }
+        outcome = captured
+    } else {
+        outcome = WindowCapture.performCapture(snapshot: snapshot, options: options)
+    }
+    guard let outcome else {
         fputs("antigravity-appshot: capture failed\n", stderr)
         exit(1)
     }

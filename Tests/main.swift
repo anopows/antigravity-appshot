@@ -61,14 +61,90 @@ let capped = AppshotCore.deduplicateAndClipLines(
 )
 expectEqual(capped, "Line One\nLine Two", "cap total chars")
 
-// 4. Hotkey parsing
-expectEqual(HotkeySpec.parse(key: nil, modifiers: nil), HotkeySpec.defaultHotkey, "default hotkey")
-let customHK = HotkeySpec.parse(key: "A", modifiers: "command+shift")
-expectEqual(customHK.keyCode, UInt32(kVK_ANSI_A), "custom hotkey keycode")
+// 4. Hotkey parsing (Double Shift default + Ctrl+Option+A fallback + custom)
+expectEqual(HotkeySpec.parse(preset: nil, key: nil, modifiers: nil), HotkeySpec.defaultHotkey, "default hotkey is Double Shift")
+expectEqual(HotkeySpec.defaultHotkey.displayLabel, "⇧+⇧", "default hotkey label")
+expectEqual(HotkeySpec.parse(preset: "ctrl+opt+a", key: nil, modifiers: nil), HotkeySpec.fallbackKeyCombo, "ctrl+opt+a preset")
+expectEqual(HotkeySpec.fallbackKeyCombo.displayLabel, "⌃⌥A", "fallback combo label")
+expectEqual(HotkeySpec.parse(preset: "double-command", key: nil, modifiers: nil).displayLabel, "⌘+⌘", "double command preset")
+expectEqual(HotkeySpec.parse(preset: "double-option", key: nil, modifiers: nil).displayLabel, "⌥+⌥", "double option preset")
+let customHK = HotkeySpec.parse(preset: "double-shift", key: "A", modifiers: "command+shift")
+expectEqual(customHK.keyCode, UInt32(kVK_ANSI_A), "custom hotkey keycode overrides preset")
 expectEqual(customHK.modifiers, UInt32(cmdKey | shiftKey), "custom hotkey modifiers")
 expectEqual(customHK.displayLabel, "⇧⌘A", "custom hotkey label")
-expectEqual(HotkeySpec.parse(key: "invalid", modifiers: "control"), HotkeySpec.defaultHotkey, "invalid key falls back")
-expectEqual(HotkeySpec.parse(key: "s", modifiers: "none"), HotkeySpec.defaultHotkey, "empty modifiers falls back")
+expectEqual(HotkeySpec.parse(key: "invalid", modifiers: "control"), HotkeySpec.fallbackKeyCombo, "invalid key falls back to ⌃⌥A")
+expectEqual(HotkeySpec.parse(key: "a", modifiers: "none"), HotkeySpec.fallbackKeyCombo, "empty modifiers falls back to ⌃⌥A")
+
+// 4b. DoubleModifierChordTracker state machine (simultaneous Left+Right Shift + fast-typing guard)
+do {
+    var tracker = DoubleModifierChordTracker(kind: .shift)
+    let leftOnly = DoubleModifierKind.shift.leftDeviceMask | (1 << 17)
+    let bothShift = DoubleModifierKind.shift.leftDeviceMask | DoubleModifierKind.shift.rightDeviceMask | (1 << 17)
+    let withCmd = bothShift | (1 << 20)
+
+    // Clean chord: Left Shift -> Right Shift with no intervening key -> fires once
+    expect(!tracker.handleFlagsChanged(rawModifierFlags: leftOnly, timestamp: 1.0) { _, _ in false }, "first shift down does not fire")
+    expect(tracker.handleFlagsChanged(rawModifierFlags: bothShift, timestamp: 1.08) { _, _ in false }, "both shifts down fires")
+    expect(!tracker.handleFlagsChanged(rawModifierFlags: bothShift, timestamp: 1.12) { _, _ in false }, "held shifts do not double-fire")
+    expect(!tracker.handleFlagsChanged(rawModifierFlags: 0, timestamp: 1.25) { _, _ in false }, "release resets")
+    expectEqual(tracker.state, .idle, "state returns to idle after release")
+
+    // Fast-typing guard: Left Shift -> letter key pressed -> Right Shift -> MUST NOT fire
+    expect(!tracker.handleFlagsChanged(rawModifierFlags: leftOnly, timestamp: 2.0) { _, _ in false }, "typing shift down")
+    expect(!tracker.handleFlagsChanged(rawModifierFlags: bothShift, timestamp: 2.09) { _, _ in true }, "intervening key cancels chord")
+    expectEqual(tracker.state, .cancelled, "state marked cancelled after intervening key")
+    expect(!tracker.handleFlagsChanged(rawModifierFlags: 0, timestamp: 2.2) { _, _ in false }, "release after cancel resets")
+
+    // Other modifier held (Cmd + Both Shift) -> MUST NOT fire
+    expect(!tracker.handleFlagsChanged(rawModifierFlags: withCmd, timestamp: 3.0) { _, _ in false }, "other modifier cancels chord")
+    expectEqual(tracker.state, .cancelled, "state marked cancelled when Cmd is held")
+}
+
+// 4c. Electron AX enablement, private browsing detection, URL shortening, and AX tree rendering
+expect(AppshotCore.shouldEnableManualAccessibility(bundleID: "com.google.Chrome"), "Chrome enables manual AX")
+expect(AppshotCore.shouldEnableManualAccessibility(bundleID: "com.microsoft.VSCode"), "VS Code enables manual AX")
+expect(!AppshotCore.shouldEnableManualAccessibility(bundleID: "com.apple.TextEdit"), "TextEdit does not force manual AX")
+
+expect(AppshotCore.isPrivateBrowserWindow(bundleID: "com.google.Chrome", windowTitle: "GitHub - Google Chrome (Incognito)"), "Chrome Incognito detected")
+expect(AppshotCore.isPrivateBrowserWindow(bundleID: "com.apple.Safari", windowTitle: "Example — Private Browsing"), "Safari Private detected")
+expect(AppshotCore.isPrivateBrowserWindow(bundleID: "com.apple.Safari", windowTitle: "Beispiel — Privates Surfen"), "German Safari Private detected")
+expect(!AppshotCore.isPrivateBrowserWindow(bundleID: "com.google.Chrome", windowTitle: "Antigravity Docs"), "Normal Chrome window not private")
+expect(!AppshotCore.isPrivateBrowserWindow(bundleID: "com.google.Chrome", windowTitle: "How to use Incognito mode - Google Chrome"), "Page mentioning Incognito in title not falsely flagged private")
+
+let longTrackingURL = "https://example.com/docs/api/reference?utm_source=newsletter&utm_medium=email&utm_campaign=launch_2026_very_long_tracking_token_xyz"
+let shortenedURL = AppshotCore.shortenInlineURL(longTrackingURL, maxLength: 60)
+expectEqual(shortenedURL, "https://example.com/docs/api/reference?…", "inline URL strips noisy query")
+
+let sampleTree = AXTreeNode(
+    role: "AXWindow",
+    title: "Dashboard",
+    children: [
+        AXTreeNode(role: "AXGroup", children: [
+            AXTreeNode(role: "AXGenericElement", children: [
+                AXTreeNode(role: "AXHeading", children: [
+                    AXTreeNode(role: "AXStaticText", value: "System Status"),
+                ]),
+                AXTreeNode(role: "AXButton", children: [
+                    AXTreeNode(role: "AXStaticText", value: "Deploy"),
+                    AXTreeNode(role: "AXStaticText", value: "Now"),
+                ]),
+                AXTreeNode(role: "AXTextField", title: "Filter", value: "errors", isFocused: true),
+                AXTreeNode(role: "AXStaticText", value: "All green"),
+                AXTreeNode(role: "AXStaticText", value: "All green"),
+                AXTreeNode(role: "AXStaticText", description: "Badge A"),
+                AXTreeNode(role: "AXStaticText", description: "Badge B"),
+            ]),
+        ]),
+    ]
+)
+let renderedTree = AppshotCore.renderAXTree(sampleTree)
+expect(renderedTree.contains("[Window] Dashboard"), "tree renders window")
+expect(renderedTree.contains("[Heading] System Status"), "heading flattens static text")
+expect(renderedTree.contains("[Button] Deploy Now"), "button flattens child text")
+expect(renderedTree.contains("[TextField] Filter = errors [focused]"), "focused text field renders value and focused marker")
+expect(!renderedTree.contains("[Group]") && !renderedTree.contains("[GenericElement]"), "div-soup wrappers pruned")
+expectEqual(renderedTree.components(separatedBy: "All green").count - 1, 1, "adjacent duplicate static text deduped")
+expect(renderedTree.contains("Badge A") && renderedTree.contains("Badge B"), "adjacent description-only static text preserved")
 
 // 5. CLI argument parsing (order-independent --no-clipboard + --beam, nil maxHistory default)
 expectEqual(AppshotCore.parseCLIArguments([]), .runApp, "empty args -> runApp")
@@ -83,9 +159,9 @@ expectEqual(
     "capture flags (--beam --no-clipboard)"
 )
 expectEqual(
-    AppshotCore.parseCLIArguments(["--no-clipboard", "--beam", "--allow-fullscreen-fallback"]),
-    .capture(CaptureOptions(beam: true, openAntigravity: true, copyToClipboard: false, allowFullscreenFallback: true)),
-    "order-independent (--no-clipboard --beam)"
+    AppshotCore.parseCLIArguments(["--no-clipboard", "--beam", "--allow-fullscreen-fallback", "--include-shadow", "--max-dimension", "1920", "--flash"]),
+    .capture(CaptureOptions(beam: true, openAntigravity: true, copyToClipboard: false, allowFullscreenFallback: true, includeShadow: true, showShutterFlash: true, maxImageDimension: 1920)),
+    "order-independent (--no-clipboard --beam --include-shadow --max-dimension --flash)"
 )
 if case .error = AppshotCore.parseCLIArguments(["--unknown-flag"]) {
     passed += 1

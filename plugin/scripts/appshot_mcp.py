@@ -5,6 +5,7 @@ Compatible with macOS built-in Python 3.9+ (standard library only).
 """
 from __future__ import annotations
 
+import difflib
 import json
 import os
 import re
@@ -14,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 SERVER_NAME = "antigravity-appshot"
-SERVER_VERSION = "0.1.0"
+SERVER_VERSION = "0.2.0"
 VALID_ID_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 MANAGED_MARKER = ".appshot-managed"
 
@@ -103,7 +104,7 @@ def _summarize_dir(capture_dir: Path, now_ts: float) -> dict[str, Any] | None:
     ts_epoch = meta.get("captured_epoch")
     age = round(max(0.0, now_ts - ts_epoch), 1) if isinstance(ts_epoch, (int, float)) else None
     ax_text = meta.get("ax_text")
-    return {
+    summary: dict[str, Any] = {
         "id": capture_dir.name,
         "timestamp": meta.get("timestamp"),
         "age_seconds": age,
@@ -115,6 +116,32 @@ def _summarize_dir(capture_dir: Path, now_ts: float) -> dict[str, Any] | None:
         "ax_trusted": meta.get("ax_trusted"),
         "ax_text_length": len(ax_text) if isinstance(ax_text, str) else 0,
     }
+    if meta.get("focused_element"):
+        summary["focused_element"] = meta.get("focused_element")
+    if meta.get("selected_text"):
+        sel = str(meta.get("selected_text"))
+        summary["selected_text_preview"] = sel[:160] + ("..." if len(sel) > 160 else "")
+    if meta.get("is_private_window"):
+        summary["is_private_window"] = True
+    if meta.get("image_width") and meta.get("image_height"):
+        summary["image_width"] = meta.get("image_width")
+        summary["image_height"] = meta.get("image_height")
+    if meta.get("capture_backend"):
+        summary["capture_backend"] = meta.get("capture_backend")
+    return summary
+
+
+def _load_capture_by_id(base_dir: Path, capture_id: str) -> tuple[dict[str, Any] | None, str | None]:
+    if not VALID_ID_RE.match(capture_id) or capture_id in (".", ".."):
+        return None, f"Invalid appshot id: {capture_id!r}"
+    target_dir = base_dir / capture_id
+    if not _is_contained_capture_dir(target_dir, base_dir):
+        return None, f"Appshot not found: {capture_id}"
+    meta_path = target_dir / "meta.json"
+    try:
+        return _read_meta(meta_path), None
+    except Exception as exc:
+        return None, f"Failed to read {meta_path}: {exc}"
 
 
 def tool_appshot_latest(args: dict[str, Any]) -> dict[str, Any]:
@@ -128,7 +155,7 @@ def tool_appshot_latest(args: dict[str, Any]) -> dict[str, Any]:
         return {
             "ok": False,
             "error": (
-                f"No Appshot found yet in {base_dir}. Press Control+Option+S (⌃⌥S), "
+                f"No Appshot found yet in {base_dir}. Press Double Shift (Left⇧+Right⇧), "
                 "click the Antigravity Appshot menu bar icon, or run `agy-appshot` first."
             ),
         }
@@ -180,8 +207,6 @@ def tool_appshot_get(args: dict[str, Any]) -> dict[str, Any]:
     capture_id = str(args.get("id") or "").strip()
     if not capture_id:
         return {"ok": False, "error": "id is required (get valid IDs from appshot_list)."}
-    if not VALID_ID_RE.match(capture_id) or capture_id in (".", ".."):
-        return {"ok": False, "error": f"Invalid appshot id: {capture_id!r}"}
 
     include_text = bool(args.get("include_text", True))
     max_text_chars = int(args.get("max_text_chars") or 14000)
@@ -190,15 +215,9 @@ def tool_appshot_get(args: dict[str, Any]) -> dict[str, Any]:
     if base_dir.is_symlink() or not base_dir.is_dir():
         return {"ok": False, "error": f"Appshot storage directory not found: {base_dir}"}
 
-    target_dir = base_dir / capture_id
-    if not _is_contained_capture_dir(target_dir, base_dir):
-        return {"ok": False, "error": f"Appshot not found: {capture_id}"}
-
-    meta_path = target_dir / "meta.json"
-    try:
-        raw = _read_meta(meta_path)
-    except Exception as exc:
-        return {"ok": False, "error": f"Failed to read {meta_path}: {exc}"}
+    raw, err = _load_capture_by_id(base_dir, capture_id)
+    if err or raw is None:
+        return {"ok": False, "error": err or f"Appshot not found: {capture_id}"}
 
     formatted = _format_capture(
         raw,
@@ -209,13 +228,108 @@ def tool_appshot_get(args: dict[str, Any]) -> dict[str, Any]:
     return {"ok": True, "appshot": formatted}
 
 
+def tool_appshot_diff(args: dict[str, Any]) -> dict[str, Any]:
+    base_dir = get_appshots_dir()
+    if base_dir.is_symlink() or not base_dir.is_dir():
+        return {"ok": False, "error": f"Appshot storage directory not found: {base_dir}"}
+
+    id_a = str(args.get("id_a") or "").strip()
+    id_b = str(args.get("id_b") or "").strip()
+    max_diff_chars = max(500, min(30000, int(args.get("max_diff_chars") or 8000)))
+
+    if not id_a or not id_b:
+        valid_ids: list[str] = []
+        for d in _list_capture_dirs(base_dir):
+            try:
+                _read_meta(d / "meta.json")
+                valid_ids.append(d.name)
+                if len(valid_ids) >= 2:
+                    break
+            except Exception:
+                continue
+        if len(valid_ids) < 2:
+            return {
+                "ok": False,
+                "error": "Need at least two valid Appshots to diff (pass id_a and id_b, or take another capture).",
+            }
+        # Default: older (second newest) -> newer (newest)
+        if not id_a:
+            id_a = valid_ids[1]
+        if not id_b:
+            id_b = valid_ids[0]
+
+    meta_a, err_a = _load_capture_by_id(base_dir, id_a)
+    if err_a or meta_a is None:
+        return {"ok": False, "error": err_a or f"Appshot not found: {id_a}"}
+
+    meta_b, err_b = _load_capture_by_id(base_dir, id_b)
+    if err_b or meta_b is None:
+        return {"ok": False, "error": err_b or f"Appshot not found: {id_b}"}
+
+    compared_fields = (
+        "app_name",
+        "bundle_id",
+        "window_title",
+        "url",
+        "focused_element",
+        "selected_text",
+        "is_private_window",
+    )
+    metadata_changes: dict[str, dict[str, Any]] = {}
+    for field in compared_fields:
+        va = meta_a.get(field)
+        vb = meta_b.get(field)
+        if va != vb:
+            metadata_changes[field] = {"before": va, "after": vb}
+
+    text_a = str(meta_a.get("ax_text") or "").splitlines()
+    text_b = str(meta_b.get("ax_text") or "").splitlines()
+    diff_lines = list(
+        difflib.unified_diff(
+            text_a,
+            text_b,
+            fromfile=f"{id_a} ({meta_a.get('app_name') or 'unknown'})",
+            tofile=f"{id_b} ({meta_b.get('app_name') or 'unknown'})",
+            n=1,
+            lineterm="",
+        )
+    )
+    diff_text = "\n".join(diff_lines)
+    truncated = False
+    if len(diff_text) > max_diff_chars:
+        diff_text = diff_text[:max_diff_chars] + "\n...[diff truncated]"
+        truncated = True
+
+    return {
+        "ok": True,
+        "before": {
+            "id": id_a,
+            "timestamp": meta_a.get("timestamp"),
+            "app_name": meta_a.get("app_name"),
+            "window_title": meta_a.get("window_title"),
+            "image_path": meta_a.get("image_path"),
+        },
+        "after": {
+            "id": id_b,
+            "timestamp": meta_b.get("timestamp"),
+            "app_name": meta_b.get("app_name"),
+            "window_title": meta_b.get("window_title"),
+            "image_path": meta_b.get("image_path"),
+        },
+        "has_changes": bool(metadata_changes or diff_lines),
+        "metadata_changes": metadata_changes,
+        "ax_text_diff": diff_text,
+        "ax_text_diff_truncated": truncated,
+    }
+
+
 TOOLS: list[dict[str, Any]] = [
     {
         "name": "appshot_latest",
         "description": (
             "Read the latest macOS Appshot captured via Antigravity Appshot (frontmost app name, "
-            "window title, active browser URL, Accessibility text, age in seconds, and PNG image_path "
-            "for visual inspection)."
+            "window title, active browser URL, focused element, selected text, structured Accessibility tree, "
+            "age in seconds, and PNG image_path for visual inspection)."
         ),
         "annotations": {
             "readOnlyHint": True,
@@ -228,7 +342,7 @@ TOOLS: list[dict[str, Any]] = [
                 "include_text": {
                     "type": "boolean",
                     "default": True,
-                    "description": "Include extracted Accessibility UI text (ax_text).",
+                    "description": "Include extracted Accessibility UI tree (ax_text).",
                 },
                 "max_text_chars": {
                     "type": "integer",
@@ -247,7 +361,7 @@ TOOLS: list[dict[str, Any]] = [
         "name": "appshot_list",
         "description": (
             "List recent macOS Appshots saved locally (timestamp ID, age, app name, window title, "
-            "URL, and image_path). Use with appshot_get to inspect or compare earlier captures."
+            "URL, focused element, selection preview, and image_path). Use with appshot_get or appshot_diff."
         ),
         "annotations": {
             "readOnlyHint": True,
@@ -285,7 +399,7 @@ TOOLS: list[dict[str, Any]] = [
                 "include_text": {
                     "type": "boolean",
                     "default": True,
-                    "description": "Include extracted Accessibility UI text (ax_text).",
+                    "description": "Include extracted Accessibility UI tree (ax_text).",
                 },
                 "max_text_chars": {
                     "type": "integer",
@@ -296,12 +410,44 @@ TOOLS: list[dict[str, Any]] = [
             "required": ["id"],
         },
     },
+    {
+        "name": "appshot_diff",
+        "description": (
+            "Compare two macOS Appshots and return structured metadata changes (app, window title, URL, "
+            "focused element, selected text) plus a compact unified diff of their Accessibility UI trees. "
+            "Defaults to comparing the second-most-recent capture against the latest capture."
+        ),
+        "annotations": {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "openWorldHint": False,
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "id_a": {
+                    "type": "string",
+                    "description": "Older capture ID (optional; defaults to second newest capture).",
+                },
+                "id_b": {
+                    "type": "string",
+                    "description": "Newer capture ID (optional; defaults to newest capture).",
+                },
+                "max_diff_chars": {
+                    "type": "integer",
+                    "default": 8000,
+                    "description": "Maximum characters of unified AX diff to return.",
+                },
+            },
+        },
+    },
 ]
 
 HANDLERS = {
     "appshot_latest": tool_appshot_latest,
     "appshot_list": tool_appshot_list,
     "appshot_get": tool_appshot_get,
+    "appshot_diff": tool_appshot_diff,
 }
 
 

@@ -2,10 +2,10 @@
 
 **One-hotkey macOS window capture & structured context beaming for [Google Antigravity](https://antigravity.google/).**
 
-Antigravity Appshot is a lightweight, open-source macOS alternative to ChatGPT/Codex Appshots — built specifically to extend Antigravity (`agy`) with instant visual + Accessibility window context. Press **`⌃⌥S`** from any window on your Mac and Antigravity Appshot captures the window screenshot, extracts visible UI text and the active browser URL, saves a local history, and beams the screenshot straight into your active Antigravity conversation.
+Antigravity Appshot is a lightweight, open-source macOS alternative to ChatGPT/Codex Appshots — built specifically to extend Antigravity (`agy`) with instant visual + Accessibility window context. Press **Double Shift (`Left⇧+Right⇧`)** — or switch to **`⌃⌥A`** / **`⌘+⌘`** in the menu bar — from any window on your Mac and Antigravity Appshot captures a shadow-free window screenshot, extracts the structured visible UI tree, focused element, selected text, and active browser URL in parallel, flashes a subtle shutter border, saves a local history, and beams the screenshot straight into your active Antigravity conversation.
 
 - **Zero external dependencies:** Built with native Swift + macOS built-in `/usr/bin/python3` (stdlib only). No Homebrew, no Node.js, no pip packages, no Codex CLI required.
-- **Native menu-bar app + Antigravity plugin:** Ships both `Antigravity Appshot.app` (with a global `⌃⌥S` hotkey and login LaunchAgent) and a ready-to-use Antigravity plugin (`antigravity-appshot`) with an MCP server and progressive-disclosure skill.
+- **Native menu-bar app + Antigravity plugin:** Ships both `Antigravity Appshot.app` (with conflict-free `Left⇧+Right⇧` Double Shift + `⌃⌥A` hotkey presets, in-process `ScreenCaptureKit`, and login LaunchAgent) and a ready-to-use Antigravity plugin (`antigravity-appshot`) with an MCP server (`appshot_latest`, `appshot_list`, `appshot_get`, `appshot_diff`) and progressive-disclosure skill.
 - **100% local & private:** Captures stay on your Mac inside `~/.gemini/appshots/` (`0700` owner-only permissions). Nothing is uploaded anywhere until you share it with Antigravity.
 
 ---
@@ -15,12 +15,15 @@ Antigravity Appshot is a lightweight, open-source macOS alternative to ChatGPT/C
 ```text
   Any macOS Window (Chrome, Figma, Terminal, Xcode, Safari, Slack, PDFs...)
            │
-           │  Press ⌃⌥S  (or click Menu Bar icon / run `agy-appshot --beam`)
+           │  Press ⇧+⇧ (Left⇧+Right⇧) or ⌃⌥A (or click Menu Bar / `agy-appshot --beam`)
            ▼
   ┌─────────────────────────────────────────────────────────────────────┐
   │  Antigravity Appshot.app (native Swift menu-bar helper)             │
-  │  1. Captures frontmost window PNG (`screencapture -x -l <wid>`)     │
-  │  2. Extracts Accessibility UI text (`ax_text`) + active browser URL │
+  │  1. Matches exact focused window + flashes subtle shutter border    │
+  │  2. Runs in parallel:                                               │
+  │     • Shadow-free PNG via ScreenCaptureKit (macOS 14+, <=2560px)    │
+  │     • Batched visible AX tree + Electron AX enablement + selection  │
+  │     • Active browser tab URL                                        │
   │  3. Atomically writes `~/.gemini/appshots/<timestamp>/` + `latest`  │
   │  4. Copies PNG to clipboard, activates Antigravity, sends ⌘L → ⌘V   │
   └───────────────────────────────┬─────────────────────────────────────┘
@@ -29,9 +32,9 @@ Antigravity Appshot is a lightweight, open-source macOS alternative to ChatGPT/C
   ┌─────────────────────────────────────────────────────────────────────┐
   │  Antigravity Plugin (`~/.gemini/config/plugins/antigravity-appshot`)│
   │  • MCP server (`appshot_mcp.py`): `appshot_latest`, `appshot_list`, │
-  │    `appshot_get`                                                    │
-  │  • Skill (`skills/appshot/SKILL.md`): freshness check, visual PNG   │
-  │    inspection via `read_file`, and untrusted-screen-text guardrails │
+  │    `appshot_get`, `appshot_diff`                                    │
+  │  • Skill (`skills/appshot/SKILL.md`): selection focus, freshness    │
+  │    check, visual PNG inspection, and untrusted-text guardrails      │
   └─────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -79,7 +82,7 @@ cd antigravity-appshot
 ### From Any App (Global Hotkey)
 
 1. Focus any window (browser, terminal, IDE, Figma, PDF viewer, error dialog, etc.).
-2. Press **`⌃⌥S`** (Control + Option + S).
+2. Press **Double Shift (`Left⇧+Right⇧`)** simultaneously (or switch to **`⌃⌥A`** / **`⌘+⌘`** / **`⌥+⌥`** from the menu bar).
 3. Antigravity activates automatically, focuses your composer (`⌘L`), and pastes the window screenshot (`⌘V`).
 4. Type your question and send — Antigravity also has access to the window's extracted Accessibility text and active URL via the `antigravity-appshot` plugin!
 
@@ -93,9 +96,11 @@ cd antigravity-appshot
 ### From the Menu Bar
 
 Click the viewfinder icon in the macOS menu bar:
-- **Capture & Beam to Antigravity (`⌃⌥S`)** — captures the previously focused window and beams it into Antigravity.
+- **Capture & Beam to Antigravity (`⇧+⇧`)** — captures the previously focused window and beams it into Antigravity.
 - **Capture Only (Save & Copy)** — saves PNG + metadata and copies PNG to clipboard without switching focus.
-- **Permissions Status & Setup…** — live permission status with one-click buttons to open System Settings.
+- **Trigger Hotkey** — switch live between **Double Shift (`Left⇧+Right⇧`)**, **`⌃⌥A`**, **Double Command (`⌘+⌘`)**, **Double Option (`⌥+⌥`)**, or **`⌃⌥S`**.
+- **Shutter Border Flash** — toggle the subtle capture border flash over the snapped window.
+- **Permissions Status & Setup…** — floating live-polling permissions window with one-click System Settings links.
 - **Run Self-Check…** — checks permissions, Antigravity detection, plugin installation, and storage writability.
 - **Open Appshots Folder** — opens `~/.gemini/appshots` in Finder.
 
@@ -132,9 +137,18 @@ Everything installs strictly inside your home directory (no root access required
 Customize behavior with macOS `defaults` (then restart the helper with `launchctl kickstart -k "gui/$(id -u)/io.github.anopows.antigravity-appshot"`):
 
 ```sh
-# Change global hotkey (e.g. Control+Option+A or Command+Shift+9)
+# Switch trigger preset (double-shift, ctrl+opt+a, double-command, double-option, ctrl+opt+s)
+defaults write io.github.anopows.antigravity-appshot HotkeyPreset "ctrl+opt+a"
+
+# Or set any custom modifier+key hotkey
 defaults write io.github.anopows.antigravity-appshot HotkeyKey "a"
 defaults write io.github.anopows.antigravity-appshot HotkeyModifiers "control+option"
+
+# Toggle the subtle window shutter border flash (default true)
+defaults write io.github.anopows.antigravity-appshot ShutterFlash -bool false
+
+# Cap max screenshot pixel dimension (default 2560; 0 = full native Retina)
+defaults write io.github.anopows.antigravity-appshot MaxImageDimension -int 2560
 
 # Change how many historical captures are retained (1-500, default 30)
 defaults write io.github.anopows.antigravity-appshot MaxHistory -int 50
@@ -149,13 +163,14 @@ See [docs/ONBOARDING.md](docs/ONBOARDING.md) for all configuration options, supp
 
 ## MCP Tools Exposed to Antigravity
 
-The bundled plugin runs a zero-dependency Python 3 stdio MCP server (`antigravity-appshot`) with three read-only tools:
+The bundled plugin runs a zero-dependency Python 3 stdio MCP server (`antigravity-appshot`) with four read-only tools:
 
 | Tool | Description |
 | --- | --- |
-| `appshot_latest` | Reads `~/.gemini/appshots/latest.json` with `age_seconds`, `app_name`, `window_title`, `url`, `image_path`, and `ax_text` (optional `include_text`, `max_text_chars`, `list_recent`). |
-| `appshot_list` | Lists up to 50 recent saved Appshots with capture IDs, timestamps, app names, window titles, and URLs. |
+| `appshot_latest` | Reads `~/.gemini/appshots/latest.json` with `age_seconds`, `app_name`, `window_title`, `url`, `focused_element`, `selected_text`, `image_path`, and structured `ax_text` (optional `include_text`, `max_text_chars`, `list_recent`). |
+| `appshot_list` | Lists up to 50 recent saved Appshots with capture IDs, timestamps, app names, window titles, URLs, and selection previews. |
 | `appshot_get` | Fetches a specific historical capture by its ID from `appshot_list` (with path-traversal validation). |
+| `appshot_diff` | Compares two captures (defaults to the two most recent) and returns metadata changes plus a compact unified diff of their Accessibility UI trees. |
 
 ---
 

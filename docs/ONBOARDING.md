@@ -1,6 +1,6 @@
 # Extensive Onboarding Guide
 
-This guide walks you step-by-step from a fresh Mac setup to capturing any macOS window with **`⌃⌥S`** and inspecting it inside **Google Antigravity**.
+This guide walks you step-by-step from a fresh Mac setup to capturing any macOS window with **Double Shift (`Left⇧+Right⇧`)** (or **`⌃⌥A`**) and inspecting it inside **Google Antigravity**.
 
 Estimated time: **3–5 minutes**.
 
@@ -110,10 +110,10 @@ Click the menu bar icon → **Run Self-Check…**, or run:
 Expected output when everything is ready:
 
 ```text
-Antigravity Appshot v0.1.0 — Self-Check
+Antigravity Appshot v0.2.0 — Self-Check
   macOS:             Version ...
   Bundle ID:         io.github.anopows.antigravity-appshot
-  Hotkey:            ⌃⌥S
+  Hotkey:            ⇧+⇧
   Screen Recording:  [OK]
   Accessibility:     [OK]
   Antigravity.app:   [OK] /Applications/Antigravity.app
@@ -121,14 +121,14 @@ Antigravity Appshot v0.1.0 — Self-Check
   LaunchAgent:       [OK]
   Storage Folder:    [OK] /Users/<you>/.gemini/appshots
 
-All checks passed. Press ⌃⌥S from any window to capture and beam it into Antigravity.
+All checks passed. Press ⇧+⇧ from any window to capture and beam it into Antigravity.
 ```
 
 > **Note about running `--doctor` from Terminal:** macOS evaluates Accessibility and Screen Recording permissions against the *responsible process* (Terminal.app when run from a terminal). If `--doctor` in Terminal reports `[MISSING]` even though you enabled **Antigravity Appshot**, check the status via the menu bar **Run Self-Check…** dialog instead — that runs directly inside the `Antigravity Appshot.app` process.
 
 ### Step 3.6 (Optional): Browser URL Automation Prompt
 
-The first time you press `⌃⌥S` while viewing **Google Chrome, Safari, Arc, Brave, Microsoft Edge, Vivaldi, or Orion**, macOS may show a one-time dialog:
+The first time you press Double Shift (`⇧+⇧`) while viewing **Google Chrome, Safari, Arc, Brave, Microsoft Edge, Vivaldi, or Orion** (if Accessibility does not already provide the URL), macOS may show a one-time dialog:
 
 > *"Antigravity Appshot" wants access to control "Google Chrome".*
 
@@ -143,14 +143,14 @@ Antigravity automatically discovers plugins installed in `~/.gemini/config/plugi
 1. **Open Antigravity** (or start a new turn/conversation if it was already open — plugins discovered in `~/.gemini/config/plugins/` load automatically; if MCP servers don't appear immediately, restart Antigravity once).
 2. **Verify the plugin is enabled:**
    - Open **Customizations / Plugins** in Antigravity and confirm **Antigravity Appshot** (`antigravity-appshot`) is listed and enabled.
-   - Open **Additional Options (`...`) → MCP Servers** and confirm **`antigravity-appshot`** is connected with 3 tools: `appshot_latest`, `appshot_list`, and `appshot_get`.
+   - Open **Additional Options (`...`) → MCP Servers** and confirm **`antigravity-appshot`** is connected with 4 tools: `appshot_latest`, `appshot_list`, `appshot_get`, and `appshot_diff`.
 3. **Take your first live Appshot:**
    - Switch to any browser tab, terminal, or desktop app.
-   - Press **`⌃⌥S`** (Control + Option + S).
+   - Press **Double Shift (`Left⇧+Right⇧`)** simultaneously (or **`⌃⌥A`** if selected in the menu bar).
    - Watch what happens:
-     1. The frontmost window is captured silently (no shutter sound).
+     1. A subtle shutter border flashes around the captured window (toggleable in the menu bar).
      2. Antigravity comes to the foreground.
-     3. Your composer focuses (`⌘L`) and the PNG screenshot pastes automatically (`⌘V`).
+     3. Your composer focuses (`⌘L`) and the shadow-free PNG screenshot pastes automatically (`⌘V`).
 4. **Test the MCP context:**
    - In the Antigravity composer (either with the pasted screenshot or in a fresh message), ask:
      > *"Look at my latest appshot — what app, window title, and URL did I just capture?"*
@@ -158,9 +158,9 @@ Antigravity automatically discovers plugins installed in `~/.gemini/config/plugi
 
 ### Try These Workflows Next
 
-- **Debug an error popup or terminal stack trace:** Press `⌃⌥S` on Terminal/Xcode/browser DevTools, then type *"Why is this failing?"*.
-- **Compare before/after UI changes:** Capture state A with `⌃⌥S`, make a change, capture state B with `⌃⌥S`, then ask Antigravity *"Compare my last two appshots."* (Uses `appshot_list` + `appshot_get`.)
-- **Inspect a long webpage or dashboard:** Capture Chrome/Safari with `⌃⌥S` and ask *"Extract the metrics from this dashboard and check the URL."*
+- **Debug an error popup or terminal stack trace:** Press `⇧+⇧` on Terminal/Xcode/browser DevTools, then type *"Why is this failing?"*.
+- **Compare before/after UI changes:** Capture state A with `⇧+⇧`, make a change, capture state B with `⇧+⇧`, then ask Antigravity *"Compare my last two appshots."* (Uses `appshot_diff`.)
+- **Inspect a long webpage or dashboard:** Capture Chrome/Safari with `⇧+⇧` and ask *"Extract the metrics from this dashboard and check the URL."*
 
 ---
 
@@ -168,7 +168,7 @@ Antigravity automatically discovers plugins installed in `~/.gemini/config/plugi
 
 ### Change the Global Hotkey
 
-If `⌃⌥S` conflicts with another macOS shortcut or app on your Mac, change it using `defaults`:
+Switch live from the menu bar (**Trigger Hotkey** submenu) between **Double Shift (`Left⇧+Right⇧`)**, **`⌃⌥A`**, **Double Command (`⌘+⌘`)**, **Double Option (`⌥+⌥`)**, and **`⌃⌥S`**, or configure any custom shortcut using `defaults`:
 
 ```sh
 # Example: Control + Option + A
@@ -180,12 +180,14 @@ launchctl kickstart -k "gui/$(id -u)/io.github.anopows.antigravity-appshot"
 ```
 
 Supported values:
-- `HotkeyKey`: any single letter `a`–`z` or digit `0`–`9`.
+- `HotkeyPreset`: `double-shift` (default), `ctrl+opt+a`, `double-command`, `double-option`, `ctrl+opt+s`.
+- `HotkeyKey`: any single letter `a`–`z` or digit `0`–`9` (overrides `HotkeyPreset` when set).
 - `HotkeyModifiers`: `+`-separated combination of `control` (`ctrl`), `option` (`alt`), `shift`, `command` (`cmd`).
 
-To reset back to `⌃⌥S`:
+To reset back to Double Shift (`⇧+⇧`):
 
 ```sh
+defaults delete io.github.anopows.antigravity-appshot HotkeyPreset
 defaults delete io.github.anopows.antigravity-appshot HotkeyKey
 defaults delete io.github.anopows.antigravity-appshot HotkeyModifiers
 launchctl kickstart -k "gui/$(id -u)/io.github.anopows.antigravity-appshot"

@@ -28,6 +28,8 @@ def write_capture(
     window_title: str = "Antigravity Docs",
     url: str = "https://antigravity.google/",
     ax_text: str = "Hello from Appshot",
+    selected_text: str | None = None,
+    focused_element: str | None = None,
     captured_epoch: int | None = None,
     write_latest: bool = False,
 ) -> dict:
@@ -49,6 +51,10 @@ def write_capture(
         "image_path": str(img_path),
         "captured_window_only": True,
     }
+    if selected_text is not None:
+        meta["selected_text"] = selected_text
+    if focused_element is not None:
+        meta["focused_element"] = focused_element
     payload = json.dumps(meta, indent=2)
     (cap_dir / "meta.json").write_text(payload, encoding="utf-8")
     if write_latest:
@@ -177,6 +183,43 @@ class TestAppshotMCP(unittest.TestCase):
             (outside / "meta.json").unlink(missing_ok=True)
             outside.rmdir()
 
+    def test_diff_default_and_explicit_ids(self) -> None:
+        # Less than 2 captures returns clear error
+        write_capture(
+            self.base_dir,
+            "20261204T110000Z",
+            window_title="Step 1",
+            ax_text="[Window] Step 1\n  [Button] Start\n  Status: Idle",
+            selected_text="Idle",
+            focused_element="[Button] Start [focused]",
+        )
+        only_one = appshot_mcp.tool_appshot_diff({})
+        self.assertFalse(only_one["ok"])
+
+        write_capture(
+            self.base_dir,
+            "20261204T110500Z",
+            window_title="Step 2",
+            ax_text="[Window] Step 2\n  [Button] Stop\n  Status: Running",
+            selected_text="Running",
+            focused_element="[Button] Stop [focused]",
+            write_latest=True,
+        )
+
+        diff = appshot_mcp.tool_appshot_diff({})
+        self.assertTrue(diff["ok"])
+        self.assertTrue(diff["has_changes"])
+        self.assertEqual(diff["before"]["id"], "20261204T110000Z")
+        self.assertEqual(diff["after"]["id"], "20261204T110500Z")
+        self.assertEqual(diff["metadata_changes"]["window_title"], {"before": "Step 1", "after": "Step 2"})
+        self.assertEqual(diff["metadata_changes"]["selected_text"], {"before": "Idle", "after": "Running"})
+        self.assertIn("-[Button] Start", diff["ax_text_diff"].replace("  ", ""))
+        self.assertIn("+[Button] Stop", diff["ax_text_diff"].replace("  ", ""))
+
+        # Path traversal blocked on diff
+        bad = appshot_mcp.tool_appshot_diff({"id_a": "../etc", "id_b": "20261204T110500Z"})
+        self.assertFalse(bad["ok"])
+
     def test_stdio_jsonrpc_protocol_with_system_python(self) -> None:
         write_capture(self.base_dir, "20261204T120000Z", window_title="Live RPC Test", write_latest=True)
         messages = [
@@ -204,7 +247,7 @@ class TestAppshotMCP(unittest.TestCase):
         self.assertEqual(by_id[1]["result"]["serverInfo"]["name"], "antigravity-appshot")
         self.assertEqual(by_id[2]["result"], {})
         tool_names = [t["name"] for t in by_id[3]["result"]["tools"]]
-        self.assertEqual(tool_names, ["appshot_latest", "appshot_list", "appshot_get"])
+        self.assertEqual(tool_names, ["appshot_latest", "appshot_list", "appshot_get", "appshot_diff"])
         self.assertFalse(by_id[4]["result"]["isError"])
         payload = json.loads(by_id[4]["result"]["content"][0]["text"])
         self.assertEqual(payload["appshot"]["window_title"], "Live RPC Test")

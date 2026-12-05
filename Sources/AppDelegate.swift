@@ -20,17 +20,20 @@ private let hotKeyHandler: EventHandlerUPP = { _, _, _ in
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
     private var hotKeyRef: EventHotKeyRef?
+    private var carbonHandlerInstalled = false
+    private var doubleModifierMonitor: DoubleModifierMonitor?
+    private var permissionsController = PermissionsPanelController()
     private var isCapturing = false
     private var hotkeySpec: HotkeySpec = .defaultHotkey
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         hotkeySpec = WindowCapture.configuredHotkey()
         setupMenuBar()
-        registerGlobalHotKey()
+        registerActiveTrigger()
     }
 
     private func setupMenuBar() {
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        let item = statusItem ?? NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let btn = item.button {
             if let img = NSImage(
                 systemSymbolName: "camera.viewfinder",
@@ -64,6 +67,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         captureOnlyItem.target = self
         menu.addItem(captureOnlyItem)
+
+        menu.addItem(NSMenuItem.separator())
+
+        // Trigger Hotkey submenu
+        let hotkeyRoot = NSMenuItem(title: "Trigger Hotkey (\(hotkeySpec.displayLabel))", action: nil, keyEquivalent: "")
+        let hotkeyMenu = NSMenu()
+        let presets: [(title: String, preset: String, spec: HotkeySpec)] = [
+            ("Double Shift (Left⇧+Right⇧) — Default", "double-shift", .doubleModifier(.shift)),
+            ("Control + Option + A (⌃⌥A)", "ctrl+opt+a", .fallbackKeyCombo),
+            ("Double Command (Left⌘+Right⌘)", "double-command", .doubleModifier(.command)),
+            ("Double Option (Left⌥+Right⌥)", "double-option", .doubleModifier(.option)),
+            ("Control + Option + S (⌃⌥S)", "ctrl+opt+s", HotkeySpec.parse(preset: "ctrl+opt+s", key: nil, modifiers: nil)),
+        ]
+        for entry in presets {
+            let item = NSMenuItem(title: entry.title, action: #selector(selectHotkeyPreset(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = entry.preset
+            item.state = (hotkeySpec == entry.spec) ? .on : .off
+            hotkeyMenu.addItem(item)
+        }
+        hotkeyRoot.submenu = hotkeyMenu
+        menu.addItem(hotkeyRoot)
+
+        // Shutter Flash toggle
+        let flashItem = NSMenuItem(
+            title: "Shutter Border Flash",
+            action: #selector(toggleShutterFlash),
+            keyEquivalent: ""
+        )
+        flashItem.target = self
+        flashItem.state = WindowCapture.configuredShutterFlash() ? .on : .off
+        menu.addItem(flashItem)
 
         menu.addItem(NSMenuItem.separator())
 
@@ -113,36 +148,74 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.statusItem = item
     }
 
-    private func registerGlobalHotKey() {
-        HotkeyBridge.onTrigger = { [weak self] in
+    private func unregisterActiveTrigger() {
+        doubleModifierMonitor?.stop()
+        doubleModifierMonitor = nil
+        if let ref = hotKeyRef {
+            UnregisterEventHotKey(ref)
+            hotKeyRef = nil
+        }
+    }
+
+    private func registerActiveTrigger() {
+        unregisterActiveTrigger()
+
+        let triggerAction: () -> Void = { [weak self] in
             let autoBeam = WindowCapture.configuredAutoBeam()
             self?.triggerCapture(beam: autoBeam)
         }
-        var eventType = EventTypeSpec(
-            eventClass: OSType(kEventClassKeyboard),
-            eventKind: UInt32(kEventHotKeyPressed)
-        )
-        InstallEventHandler(
-            GetApplicationEventTarget(),
-            hotKeyHandler,
-            1,
-            &eventType,
-            nil,
-            nil
-        )
 
-        let hotKeyID = EventHotKeyID(signature: OSType(0x41475953), id: 1) // 'AGYS'
-        let status = RegisterEventHotKey(
-            hotkeySpec.keyCode,
-            hotkeySpec.modifiers,
-            hotKeyID,
-            GetApplicationEventTarget(),
-            0,
-            &hotKeyRef
-        )
-        if status != noErr {
-            fputs("[antigravity-appshot] Failed to register hotkey \(hotkeySpec.displayLabel) (OSStatus \(status))\n", stderr)
+        switch hotkeySpec.mode {
+        case .doubleModifier(let kind):
+            let monitor = DoubleModifierMonitor(kind: kind, onTrigger: triggerAction)
+            monitor.start()
+            self.doubleModifierMonitor = monitor
+
+        case .keyCombo(let keyCode, let modifiers):
+            HotkeyBridge.onTrigger = triggerAction
+            if !carbonHandlerInstalled {
+                var eventType = EventTypeSpec(
+                    eventClass: OSType(kEventClassKeyboard),
+                    eventKind: UInt32(kEventHotKeyPressed)
+                )
+                InstallEventHandler(
+                    GetApplicationEventTarget(),
+                    hotKeyHandler,
+                    1,
+                    &eventType,
+                    nil,
+                    nil
+                )
+                carbonHandlerInstalled = true
+            }
+
+            let hotKeyID = EventHotKeyID(signature: OSType(0x41475953), id: 1) // 'AGYS'
+            let status = RegisterEventHotKey(
+                keyCode,
+                modifiers,
+                hotKeyID,
+                GetApplicationEventTarget(),
+                0,
+                &hotKeyRef
+            )
+            if status != noErr {
+                fputs("[antigravity-appshot] Failed to register hotkey \(hotkeySpec.displayLabel) (OSStatus \(status))\n", stderr)
+            }
         }
+    }
+
+    @objc private func selectHotkeyPreset(_ sender: NSMenuItem) {
+        guard let preset = sender.representedObject as? String else { return }
+        WindowCapture.saveHotkeyPreset(preset)
+        hotkeySpec = WindowCapture.configuredHotkey()
+        registerActiveTrigger()
+        setupMenuBar()
+    }
+
+    @objc private func toggleShutterFlash() {
+        let next = !WindowCapture.configuredShutterFlash()
+        UserDefaults.standard.set(next, forKey: "ShutterFlash")
+        setupMenuBar()
     }
 
     @objc private func triggerBeamFromMenu() {
@@ -158,36 +231,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func showPermissionsSetup() {
-        let ax = AXIsProcessTrusted()
-        let scr = CGPreflightScreenCaptureAccess()
-
-        NSApp.activate(ignoringOtherApps: true)
-        let alert = NSAlert()
-        alert.messageText = "Antigravity Appshot Permissions"
-        alert.informativeText = """
-        Screen Recording: \(scr ? "Granted ✓" : "Missing — required for window screenshots")
-        Accessibility: \(ax ? "Granted ✓" : "Missing — required for window text & auto-paste")
-
-        Enable "Antigravity Appshot" in System Settings → Privacy & Security.
-        (Some macOS versions label Accessibility as "Device Control and Data Access".)
-        """
-        alert.addButton(withTitle: "Done")
-        alert.addButton(withTitle: "Open Accessibility Settings")
-        alert.addButton(withTitle: "Open Screen Recording Settings")
-
-        let response = alert.runModal()
-        if response == .alertSecondButtonReturn {
-            let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-            _ = AXIsProcessTrustedWithOptions(opts)
-            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-                NSWorkspace.shared.open(url)
-            }
-        } else if response == .alertThirdButtonReturn {
-            _ = CGRequestScreenCaptureAccess()
-            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
-                NSWorkspace.shared.open(url)
-            }
-        }
+        permissionsController.show()
     }
 
     @objc private func runSelfCheckDialog() {
@@ -224,6 +268,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func quitApp() {
+        unregisterActiveTrigger()
         NSApp.terminate(nil)
     }
 
@@ -237,6 +282,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             beam: beam,
             openAntigravity: beam,
             copyToClipboard: true,
+            includeShadow: WindowCapture.configuredIncludeShadow(),
+            showShutterFlash: WindowCapture.configuredShutterFlash(),
+            maxImageDimension: WindowCapture.configuredMaxImageDimension(),
             outputDir: nil,
             maxHistory: WindowCapture.configuredMaxHistory(),
             jsonOutput: false

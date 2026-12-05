@@ -23,6 +23,8 @@ mkdir -p "$target/Contents/MacOS" "$target/Contents/Resources"
 xcrun swiftc \
     -O \
     -target "${arch}-apple-macos13.0" \
+    -framework ScreenCaptureKit \
+    -framework UniformTypeIdentifiers \
     Sources/*.swift \
     -o "$target/Contents/MacOS/AntigravityAppshot"
 

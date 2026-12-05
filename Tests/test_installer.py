@@ -84,7 +84,7 @@ class TestInstallerEndToEnd(unittest.TestCase):
         doctor_json = json.loads(doctor_proc.stdout)
         self.assertTrue(doctor_json["plugin_installed"])
         self.assertTrue(doctor_json["storage_dir_writable"])
-        self.assertEqual(doctor_json["hotkey"], "⌃⌥S")
+        self.assertEqual(doctor_json["hotkey"], "⇧+⇧")
 
         # 4. Run a real capture via CLI into the isolated HOME (no clipboard side effects)
         cap_proc = subprocess.run(

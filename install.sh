@@ -1,7 +1,7 @@
 #!/bin/bash
 # Per-user installer for Antigravity Appshot (no sudo required).
 # Installs:
-#   1. ~/Applications/Antigravity Appshot.app (native menu-bar app + global hotkey ⌃⌥S)
+#   1. ~/Applications/Antigravity Appshot.app (native menu-bar app + global hotkey ⇧+⇧ Double Shift)
 #   2. ~/Library/LaunchAgents/io.github.anopows.antigravity-appshot.plist (start at login)
 #   3. ~/.gemini/config/plugins/antigravity-appshot (Antigravity plugin + zero-dependency MCP server)
 #   4. ~/.local/bin/agy-appshot (CLI wrapper)
@@ -235,7 +235,7 @@ proc = subprocess.run(["/usr/bin/python3", script], input=reqs, text=True, captu
 lines = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
 assert len(lines) == 2, f"Expected 2 JSON-RPC responses, got {len(lines)}"
 tool_names = {t["name"] for t in lines[1]["result"]["tools"]}
-assert {"appshot_latest", "appshot_list", "appshot_get"}.issubset(tool_names), f"Missing tools: {tool_names}"
+assert {"appshot_latest", "appshot_list", "appshot_get", "appshot_diff"}.issubset(tool_names), f"Missing tools: {tool_names}"
 PY
 fi
 
@@ -328,6 +328,6 @@ echo "  1. Click the camera viewfinder icon in your macOS menu bar → 'Permissi
 echo "  2. Enable 'Antigravity Appshot' in:"
 echo "       • System Settings → Privacy & Security → Screen Recording"
 echo "       • System Settings → Privacy & Security → Accessibility (or 'Device Control and Data Access')"
-echo "  3. Press Control+Option+S (⌃⌥S) from any window to capture and beam it straight into Antigravity!"
+echo "  3. Press Double Shift (Left⇧+Right⇧) from any window (or switch to ⌃⌥A in the menu bar) to capture and beam it straight into Antigravity!"
 echo ""
 echo "Tip: Run '$app/Contents/MacOS/AntigravityAppshot --doctor' anytime to verify your setup."
