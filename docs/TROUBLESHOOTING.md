@@ -6,7 +6,7 @@ Most issues on macOS come down to TCC privacy permissions (Screen Recording / Ac
 
 ## Quick Diagnostic First
 
-Click the menu bar camera icon → **Run Self-Check…**, or run:
+Click the menu bar camera icon → **Settings → Run Self-Check…**, or run:
 
 ```sh
 ~/Applications/Antigravity\ Appshot.app/Contents/MacOS/AntigravityAppshot --doctor --json
@@ -126,7 +126,7 @@ Check these three causes in order:
 **Why:** On macOS, when you run a binary from Terminal (e.g., `agy-appshot --doctor`), macOS attributes TCC permission checks to **Terminal.app** (or iTerm2 / Warp / Ghostty), not `Antigravity Appshot.app`.
 
 **Fix:**
-- Check real helper permissions using the menu bar icon → **Run Self-Check…**.
+- Check real helper permissions using the menu bar icon → **Settings → Run Self-Check…**.
 - If you also want `agy-appshot` run from Terminal to extract Accessibility text and capture windows directly, grant Accessibility & Screen Recording to your terminal app as well — or trigger captures via the global hotkey **Double Shift (`⇧+⇧`)** / **`⌃⌥A`** (which runs inside `Antigravity Appshot.app`).
 
 ---

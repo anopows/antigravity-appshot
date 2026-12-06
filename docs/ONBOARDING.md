@@ -65,7 +65,7 @@ macOS protects screen contents and cross-app UI inspection behind two privacy pe
 ### Step 3.1: Open the Built-In Permissions Helper
 
 1. Click the **camera viewfinder icon** in the macOS menu bar.
-2. Select **Permissions Status & Setup…**.
+2. Select **Settings → Permissions Status & Setup…**.
 3. The dialog displays the live status of both permissions and includes direct buttons to open the exact System Settings panes.
 
 ### Step 3.2: Enable Screen Recording
@@ -101,7 +101,7 @@ launchctl kickstart -k "gui/$(id -u)/io.github.anopows.antigravity-appshot"
 
 ### Step 3.5: Run the Self-Check (`--doctor`)
 
-Click the menu bar icon → **Run Self-Check…**, or run:
+Click the menu bar icon → **Settings → Run Self-Check…**, or run:
 
 ```sh
 ~/Applications/Antigravity\ Appshot.app/Contents/MacOS/AntigravityAppshot --doctor
@@ -124,7 +124,7 @@ Antigravity Appshot v0.2.0 — Self-Check
 All checks passed. Press ⇧+⇧ from any window to capture and beam it into Antigravity.
 ```
 
-> **Note about running `--doctor` from Terminal:** macOS evaluates Accessibility and Screen Recording permissions against the *responsible process* (Terminal.app when run from a terminal). If `--doctor` in Terminal reports `[MISSING]` even though you enabled **Antigravity Appshot**, check the status via the menu bar **Run Self-Check…** dialog instead — that runs directly inside the `Antigravity Appshot.app` process.
+> **Note about running `--doctor` from Terminal:** macOS evaluates Accessibility and Screen Recording permissions against the *responsible process* (Terminal.app when run from a terminal). If `--doctor` in Terminal reports `[MISSING]` even though you enabled **Antigravity Appshot**, check the status via the menu bar **Settings → Run Self-Check…** dialog instead — that runs directly inside the `Antigravity Appshot.app` process.
 
 ### Step 3.6 (Optional): Browser URL Automation Prompt
 

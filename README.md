@@ -67,7 +67,7 @@ cd antigravity-appshot
 2. Enable **Antigravity Appshot** in both panes under **System Settings → Privacy & Security**:
    - **Screen Recording** — lets Appshot capture crisp window PNGs instead of blank wallpaper.
    - **Accessibility** *(labeled **Device Control and Data Access** on some macOS versions)* — lets Appshot read window UI text (`ax_text`) and auto-paste (`⌘L` + `⌘V`) into Antigravity.
-3. Verify everything is green by clicking **Run Self-Check…** in the menu bar, or running:
+3. Verify everything is green by clicking **Settings → Run Self-Check…** in the menu bar, or running:
    ```sh
    ~/Applications/Antigravity\ Appshot.app/Contents/MacOS/AntigravityAppshot --doctor
    ```
