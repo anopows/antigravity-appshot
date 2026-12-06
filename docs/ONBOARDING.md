@@ -168,7 +168,7 @@ Antigravity automatically discovers plugins installed in `~/.gemini/config/plugi
 
 ### Change the Global Hotkey
 
-Switch live from the menu bar (**Trigger Hotkey** submenu) between **Double Shift (`Left⇧+Right⇧`)**, **`⌃⌥A`**, **Double Command (`⌘+⌘`)**, **Double Option (`⌥+⌥`)**, and **`⌃⌥S`**, or configure any custom shortcut using `defaults`:
+Switch live from the menu bar (**Settings → Trigger Hotkey** submenu) between **Double Shift (`Left⇧+Right⇧`)**, **`⌃⌥A`**, **Double Command (`⌘+⌘`)**, **Double Option (`⌥+⌥`)**, and **`⌃⌥S`**, or configure any custom shortcut using `defaults`:
 
 ```sh
 # Example: Control + Option + A

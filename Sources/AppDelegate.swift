@@ -49,26 +49,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let menu = NSMenu()
 
-        let beamTitle = WindowCapture.configuredAutoBeam()
-            ? "Capture & Beam to Antigravity (\(hotkeySpec.displayLabel))"
-            : "Capture & Beam to Antigravity"
-        let beamItem = NSMenuItem(
-            title: beamTitle,
-            action: #selector(triggerBeamFromMenu),
-            keyEquivalent: ""
-        )
-        beamItem.target = self
-        menu.addItem(beamItem)
+        let autoBeam = WindowCapture.configuredAutoBeam()
+        let shortcut = "  (\(hotkeySpec.displayLabel))"
+        menu.addItem(withTitle: "Capture to Antigravity" + (autoBeam ? shortcut : ""),
+                     action: #selector(triggerBeamFromMenu), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Save & Copy Capture" + (autoBeam ? "" : shortcut),
+                     action: #selector(triggerCaptureOnlyFromMenu), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Open Appshots Folder",
+                     action: #selector(openAppshotsDir), keyEquivalent: "").target = self
+        menu.addItem(.separator())
 
-        let captureOnlyItem = NSMenuItem(
-            title: "Capture Only (Save & Copy)",
-            action: #selector(triggerCaptureOnlyFromMenu),
-            keyEquivalent: ""
-        )
-        captureOnlyItem.target = self
-        menu.addItem(captureOnlyItem)
-
-        menu.addItem(NSMenuItem.separator())
+        let settings = NSMenu(title: "Settings")
+        menu.addItem(withTitle: "Settings", action: nil, keyEquivalent: "").submenu = settings
 
         // Trigger Hotkey submenu
         let hotkeyRoot = NSMenuItem(title: "Trigger Hotkey (\(hotkeySpec.displayLabel))", action: nil, keyEquivalent: "")
@@ -88,7 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             hotkeyMenu.addItem(item)
         }
         hotkeyRoot.submenu = hotkeyMenu
-        menu.addItem(hotkeyRoot)
+        settings.addItem(hotkeyRoot)
 
         // Shutter Flash toggle
         let flashItem = NSMenuItem(
@@ -98,9 +90,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         flashItem.target = self
         flashItem.state = WindowCapture.configuredShutterFlash() ? .on : .off
-        menu.addItem(flashItem)
+        settings.addItem(flashItem)
 
-        menu.addItem(NSMenuItem.separator())
+        settings.addItem(.separator())
 
         let permItem = NSMenuItem(
             title: "Permissions Status & Setup…",
@@ -108,7 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             keyEquivalent: ""
         )
         permItem.target = self
-        menu.addItem(permItem)
+        settings.addItem(permItem)
 
         let doctorItem = NSMenuItem(
             title: "Run Self-Check…",
@@ -116,25 +108,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             keyEquivalent: ""
         )
         doctorItem.target = self
-        menu.addItem(doctorItem)
+        settings.addItem(doctorItem)
 
-        let openDir = NSMenuItem(
-            title: "Open Appshots Folder",
-            action: #selector(openAppshotsDir),
-            keyEquivalent: ""
-        )
-        openDir.target = self
-        menu.addItem(openDir)
-
-        menu.addItem(NSMenuItem.separator())
-
-        let versionItem = NSMenuItem(
-            title: "Antigravity Appshot v\(AppshotConstants.appVersion)",
-            action: nil,
-            keyEquivalent: ""
-        )
-        versionItem.isEnabled = false
-        menu.addItem(versionItem)
+        settings.addItem(.separator())
+        settings.addItem(withTitle: "Version \(AppshotConstants.appVersion)",
+                         action: nil, keyEquivalent: "")
+        menu.addItem(.separator())
 
         let quitItem = NSMenuItem(
             title: "Quit Antigravity Appshot",

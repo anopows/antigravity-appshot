@@ -63,7 +63,7 @@ cd antigravity-appshot
 
 ### 3. Grant Two One-Time macOS Permissions
 
-1. Click the **camera viewfinder icon** in your macOS menu bar and choose **Permissions Status & Setup…**.
+1. Click the **camera viewfinder icon** in your macOS menu bar and choose **Settings → Permissions Status & Setup…**.
 2. Enable **Antigravity Appshot** in both panes under **System Settings → Privacy & Security**:
    - **Screen Recording** — lets Appshot capture crisp window PNGs instead of blank wallpaper.
    - **Accessibility** *(labeled **Device Control and Data Access** on some macOS versions)* — lets Appshot read window UI text (`ax_text`) and auto-paste (`⌘L` + `⌘V`) into Antigravity.
@@ -96,12 +96,12 @@ cd antigravity-appshot
 ### From the Menu Bar
 
 Click the viewfinder icon in the macOS menu bar:
-- **Capture & Beam to Antigravity (`⇧+⇧`)** — captures the previously focused window and beams it into Antigravity.
-- **Capture Only (Save & Copy)** — saves PNG + metadata and copies PNG to clipboard without switching focus.
-- **Trigger Hotkey** — switch live between **Double Shift (`Left⇧+Right⇧`)**, **`⌃⌥A`**, **Double Command (`⌘+⌘`)**, **Double Option (`⌥+⌥`)**, or **`⌃⌥S`**.
-- **Shutter Border Flash** — toggle the subtle capture border flash over the snapped window.
-- **Permissions Status & Setup…** — floating live-polling permissions window with one-click System Settings links.
-- **Run Self-Check…** — checks permissions, Antigravity detection, plugin installation, and storage writability.
+- **Capture to Antigravity** — captures the previously focused window and beams it into Antigravity.
+- **Save & Copy Capture** — saves PNG + metadata and copies PNG to clipboard without switching focus.
+- **Settings → Trigger Hotkey** — switch live between **Double Shift (`Left⇧+Right⇧`)**, **`⌃⌥A`**, **Double Command (`⌘+⌘`)**, **Double Option (`⌥+⌥`)**, or **`⌃⌥S`**.
+- **Settings → Shutter Border Flash** — toggle the subtle capture border flash over the snapped window.
+- **Settings → Permissions Status & Setup…** — floating live-polling permissions window with one-click System Settings links.
+- **Settings → Run Self-Check…** — checks permissions, Antigravity detection, plugin installation, and storage writability.
 - **Open Appshots Folder** — opens `~/.gemini/appshots` in Finder.
 
 ### From the Terminal / Raycast / Shortcuts (`agy-appshot`)

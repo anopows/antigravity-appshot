@@ -72,7 +72,7 @@ Check these three causes in order:
    launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/io.github.anopows.antigravity-appshot.plist"
    ```
    Or double-click `~/Applications/Antigravity Appshot.app` directly.
-2. **Hotkey conflict or keyboard layout:** If using a key combo that another app (Raycast, Alfred, Rectangle, Karabiner, BetterTouchTool, or macOS Keyboard Shortcuts) already claims, switch live from the menu bar **Trigger Hotkey** submenu (e.g. to **Double Shift `Left⇧+Right⇧`**, **`⌃⌥A`**, or **Double Command `⌘+⌘`**), or set a custom shortcut:
+2. **Hotkey conflict or keyboard layout:** If using a key combo that another app (Raycast, Alfred, Rectangle, Karabiner, BetterTouchTool, or macOS Keyboard Shortcuts) already claims, switch live from the menu bar **Settings → Trigger Hotkey** submenu (e.g. to **Double Shift `Left⇧+Right⇧`**, **`⌃⌥A`**, or **Double Command `⌘+⌘`**), or set a custom shortcut:
    ```sh
    defaults write io.github.anopows.antigravity-appshot HotkeyKey "a"
    defaults write io.github.anopows.antigravity-appshot HotkeyModifiers "control+option"

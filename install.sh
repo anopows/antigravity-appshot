@@ -324,7 +324,7 @@ if (( INSTALL_CLI )); then
 fi
 echo ""
 echo "Next steps (one-time macOS permissions):"
-echo "  1. Click the camera viewfinder icon in your macOS menu bar → 'Permissions Status & Setup…'"
+echo "  1. Click the camera viewfinder icon in your macOS menu bar → Settings → 'Permissions Status & Setup…'"
 echo "  2. Enable 'Antigravity Appshot' in:"
 echo "       • System Settings → Privacy & Security → Screen Recording"
 echo "       • System Settings → Privacy & Security → Accessibility (or 'Device Control and Data Access')"
