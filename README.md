@@ -51,6 +51,10 @@ Antigravity Appshot is a lightweight, open-source macOS alternative to ChatGPT/C
   ```
 - **Google Antigravity** desktop app installed in `/Applications/Antigravity.app`
 
+### Signed macOS app
+
+Download **Antigravity-Appshot-macOS.zip** from [GitHub Releases](https://github.com/anopows/antigravity-appshot/releases/latest), unzip it, and move **Antigravity Appshot.app** to `~/Applications`. Open it and grant the permissions below. The notarized binary supports Apple Silicon and Intel. The source installer below also sets up the Antigravity plugin, CLI wrapper, and login agent.
+
 ### 2. Clone & Install (no `sudo` required)
 
 ```sh
